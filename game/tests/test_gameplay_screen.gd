@@ -143,13 +143,19 @@ func test_pause_button_toggles_board_and_timer() -> void:
 func test_reset_puzzle() -> void:
 	_setup_nodes("medium")
 	
-	var initial_clues: String = "100" + "0".repeat(78)
-	save_manager_node.current_puzzle_string = initial_clues
-	game_manager_node.board.load_puzzle(initial_clues)
+	var base_puzzle: String = "035040000040010507860029431396051842401908605758460319573190086902080050000070190"
+	var transformed_puzzle: String = PuzzleSelector.rotate_puzzle(PuzzleSelector.mirror_puzzle(base_puzzle), 90)
+	transformed_puzzle = PuzzleSelector.permute_digits(transformed_puzzle, {
+		"1": "9", "2": "8", "3": "7", "4": "6", "5": "5", "6": "4", "7": "3", "8": "2", "9": "1"
+	})
+	save_manager_node.current_puzzle_string = transformed_puzzle
+	game_manager_node.board.load_puzzle(transformed_puzzle)
 	
-	# Enter player move
-	game_manager_node.board.set_cell_value(1, 5)
-	assert_eq(game_manager_node.board.cells[1].value, 5, "Cell 1 should have user value 5")
+	# Find the first empty cell to enter a player move
+	var empty_idx: int = transformed_puzzle.find("0")
+	assert_gte(empty_idx, 0, "Transformed puzzle should contain an empty cell")
+	game_manager_node.board.set_cell_value(empty_idx, 5)
+	assert_eq(game_manager_node.board.cells[empty_idx].value, 5, "Empty cell should hold user value 5")
 	
 	time_manager_node.start(45)
 	assert_eq(time_manager_node.get_elapsed_seconds(), 45)
@@ -159,12 +165,17 @@ func test_reset_puzzle() -> void:
 	screen._on_menu_item_pressed(0)
 	
 	assert_eq(time_manager_node.get_elapsed_seconds(), 0, "Timer should be reset to 0")
-	assert_eq(game_manager_node.board.cells[1].value, 0, "User input should be reset to initial empty clue")
+	assert_eq(game_manager_node.board.cells[empty_idx].value, 0, "User input should be reset to initial empty clue")
+	assert_eq(save_manager_node.current_puzzle_string, transformed_puzzle, "Reset should preserve active transformed puzzle string")
+	for i: int in range(81):
+		var expected_val: int = transformed_puzzle.substr(i, 1).to_int()
+		assert_eq(game_manager_node.board.cells[i].value, expected_val, "Reset should restore exact transformed clue at index " + str(i))
 	assert_true(save_manager_node.flush_called, "SaveManager should be flushed after reset")
 	
 	_teardown_nodes()
 
 func test_new_game() -> void:
+	PuzzleSelector.clear_cache()
 	_setup_nodes("easy")
 	
 	var old_puzzle: String = "1".repeat(81)
@@ -174,12 +185,21 @@ func test_new_game() -> void:
 	save_manager_node.flush_called = false
 	screen._on_menu_item_pressed(1)
 	
+	var first_puzzle: String = save_manager_node.current_puzzle_string
+	var first_idx: int = PuzzleSelector.get_last_selected_index("easy")
 	assert_eq(time_manager_node.get_elapsed_seconds(), 0, "Timer should be reset to 0 on new game")
-	assert_true(save_manager_node.current_puzzle_string != old_puzzle, "New game should load a fresh puzzle string")
-	assert_eq(save_manager_node.current_puzzle_string.length(), 81, "New puzzle string should have length 81")
+	assert_true(first_puzzle != old_puzzle, "New game should load a fresh puzzle string")
+	assert_eq(first_puzzle.length(), 81, "New puzzle string should have length 81")
+	assert_gte(first_idx, 0, "New game should delegate selection to PuzzleSelector")
 	assert_true(save_manager_node.flush_called, "SaveManager should be flushed on new game")
 	assert_true(action_manager_node.clear_called, "ActionManager should clear history on new game")
+
+	screen._on_menu_item_pressed(1)
+	var second_idx: int = PuzzleSelector.get_last_selected_index("easy")
+	assert_ne(second_idx, first_idx, "Consecutive New Game selections should not repeat base puzzle index")
+	assert_ne(save_manager_node.current_puzzle_string, first_puzzle, "Consecutive New Game selections should return different puzzles")
 	
+	PuzzleSelector.clear_cache()
 	_teardown_nodes()
 
 func test_resume_game_loads_history() -> void:
@@ -294,10 +314,13 @@ func test_pause_overlay_mascot_size() -> void:
 	_teardown_nodes()
 
 func test_play_again() -> void:
+	PuzzleSelector.clear_cache()
 	_setup_nodes("medium")
 	
-	var old_puzzle: String = "1".repeat(81)
-	save_manager_node.current_puzzle_string = old_puzzle
+	screen._on_menu_item_pressed(1)
+	var first_puzzle: String = save_manager_node.current_puzzle_string
+	var first_idx: int = PuzzleSelector.get_last_selected_index("medium")
+	assert_gte(first_idx, 0, "Initial game should record selected base puzzle index")
 	time_manager_node.start(120)
 	
 	# Simulate winning the game
@@ -308,16 +331,19 @@ func test_play_again() -> void:
 	assert_eq(save_manager_node.current_difficulty, "", "Active game should be cleared after win")
 	assert_eq(save_manager_node.current_puzzle_string, "", "Active game puzzle should be cleared after win")
 	
-	# Verify that Play Again loads a new game with the correct difficulty instead of a blank string
+	# Verify that Play Again loads a new game with the correct difficulty and avoids repeating the base index
 	save_manager_node.flush_called = false
 	screen._on_play_again_requested()
 	
+	var second_idx: int = PuzzleSelector.get_last_selected_index("medium")
 	assert_eq(time_manager_node.get_elapsed_seconds(), 0, "Timer should be reset to 0 on Play Again")
-	assert_true(save_manager_node.current_puzzle_string != old_puzzle, "Play Again should load a fresh puzzle string")
+	assert_true(save_manager_node.current_puzzle_string != first_puzzle, "Play Again should load a fresh puzzle string")
+	assert_ne(second_idx, first_idx, "Play Again should not repeat the base puzzle index after active game is cleared")
 	assert_eq(save_manager_node.current_puzzle_string.length(), 81, "New puzzle string should have length 81")
 	assert_eq(save_manager_node.current_difficulty, "medium", "New game should inherit previous difficulty")
 	assert_true(save_manager_node.flush_called, "SaveManager should be flushed on new game")
 	
+	PuzzleSelector.clear_cache()
 	_teardown_nodes()
 
 func test_save_loading_when_timer_active() -> void:

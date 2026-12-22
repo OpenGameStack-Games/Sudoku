@@ -189,8 +189,7 @@ func _on_menu_item_pressed(id: int) -> void:
 			var diff: String = save_manager_node.current_difficulty
 			if diff == "":
 				diff = _last_played_difficulty
-			var current_puz: String = save_manager_node.current_puzzle_string
-			var puzzle: String = _get_random_puzzle(diff, current_puz)
+			var puzzle: String = PuzzleSelector.get_random_puzzle(diff)
 			
 			if puzzle == "":
 				_on_main_menu_requested()
@@ -210,27 +209,6 @@ func _on_menu_item_pressed(id: int) -> void:
 		if input_controls:
 			input_controls._on_mode_normal_pressed()
 			input_controls.auto_candidate_btn.button_pressed = false
-
-func _get_random_puzzle(diff: String, exclude_puzzle: String = "") -> String:
-	if not FileAccess.file_exists("res://data/puzzles.json"):
-		return ""
-	var file: FileAccess = FileAccess.open("res://data/puzzles.json", FileAccess.READ)
-	if not file:
-		return ""
-	var content: String = file.get_as_text()
-	file.close()
-	var parser: JSON = JSON.new()
-	if parser.parse(content) == OK:
-		var data: Variant = parser.data
-		if data is Dictionary and (data as Dictionary).has(diff):
-			var arr: Array = (data as Dictionary)[diff] as Array
-			if arr.size() > 0:
-				if arr.size() > 1 and exclude_puzzle != "":
-					var filtered: Array = arr.filter(func(p: Variant) -> bool: return str(p) != exclude_puzzle)
-					if filtered.size() > 0:
-						return filtered[randi() % filtered.size()] as String
-				return arr[randi() % arr.size()] as String
-	return ""
 
 func _on_game_won() -> void:
 	if time_manager_node:
