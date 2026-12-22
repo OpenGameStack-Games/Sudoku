@@ -147,18 +147,28 @@ func clear_history() -> void:
 	action_mgr.set_script(action_script)
 	menu.action_manager_node = action_mgr
 	
+	PuzzleSelector.clear_cache()
 	menu._ready()
 	
 	var easy_btn: Button = menu.get_node("MarginContainer/VBoxContainer/ButtonsVBox/EasyButton") as Button
 	easy_btn.pressed.emit()
 	
+	var first_puzzle: String = str(save_mgr.get("marked_puzzle"))
+	var first_idx: int = PuzzleSelector.get_last_selected_index("easy")
+	assert_true(PuzzleSelector.is_cache_loaded(), "Main menu should populate PuzzleSelector cache")
+	assert_gte(first_idx, 0, "Main menu should record selected base puzzle index via PuzzleSelector")
 	assert_eq(save_mgr.get("marked_diff"), "easy", "SaveManager should record active difficulty easy")
-	assert_true(str(save_mgr.get("marked_puzzle")).length() == 81, "SaveManager should receive valid 81-character puzzle string")
-	assert_true(str(game_mgr.get("started_puzzle")).length() == 81, "GameManager should start valid 81-character puzzle")
+	assert_eq(first_puzzle.length(), 81, "SaveManager should receive valid 81-character puzzle string")
+	assert_eq(str(game_mgr.get("started_puzzle")), first_puzzle, "GameManager should start the same puzzle string passed to SaveManager")
 	assert_eq(stats_mgr.get("started_diff"), "easy", "StatsManager should record new game started for easy")
 	assert_true(time_mgr.get("reset_called"), "TimeManager should be reset on new game")
 	assert_eq(time_mgr.get("start_seconds"), 0, "TimeManager should start at 0 seconds on new game")
 	assert_true(action_mgr.get("clear_called"), "ActionManager should clear history on new game")
+
+	easy_btn.pressed.emit()
+	var second_idx: int = PuzzleSelector.get_last_selected_index("easy")
+	assert_ne(second_idx, first_idx, "Consecutive fresh games from Main Menu should not repeat base puzzle index")
+	PuzzleSelector.clear_cache()
 	
 	action_mgr.free()
 	time_mgr.free()
@@ -242,11 +252,13 @@ func load_history_state(u: Array, r: Array = []) -> void:
 	action_mgr.set_script(action_script)
 	menu.action_manager_node = action_mgr
 	
+	PuzzleSelector.clear_cache()
 	menu._ready()
 	
 	var medium_btn: Button = menu.get_node("MarginContainer/VBoxContainer/ButtonsVBox/MediumButton") as Button
 	medium_btn.pressed.emit()
 	
+	assert_false(PuzzleSelector.is_cache_loaded(), "Resuming a saved game should not invoke PuzzleSelector")
 	assert_eq(save_mgr.get("marked_diff"), "medium", "SaveManager should record resumed difficulty medium")
 	assert_eq(save_mgr.get("marked_puzzle"), "123456789012345678901234567890123456789012345678901234567890123456789012345678901", "SaveManager should receive saved puzzle")
 	assert_eq(game_mgr.get("started_puzzle"), "123456789012345678901234567890123456789012345678901234567890123456789012345678901", "GameManager should start saved puzzle")

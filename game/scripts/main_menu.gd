@@ -122,7 +122,7 @@ func _on_difficulty_pressed(diff: String) -> void:
 			if time_manager_node:
 				time_manager_node.start(int(save_data.get("elapsed_seconds", 0)))
 	else:
-		var puzzle_string: String = _get_random_puzzle(diff)
+		var puzzle_string: String = PuzzleSelector.get_random_puzzle(diff)
 		if save_manager_node:
 			save_manager_node.mark_active_game(diff, puzzle_string)
 		if action_manager_node:
@@ -148,25 +148,4 @@ func _on_credits_pressed() -> void:
 	var credits_modal: Control = get_node_or_null("CreditsModal") as Control
 	if credits_modal:
 		credits_modal.visible = true
-
-func _get_random_puzzle(diff: String) -> String:
-	if not FileAccess.file_exists("res://data/puzzles.json"):
-		return ""
-		
-	var file: FileAccess = FileAccess.open("res://data/puzzles.json", FileAccess.READ)
-	if not file:
-		return ""
-		
-	var content: String = file.get_as_text()
-	file.close()
-	
-	var json: JSON = JSON.new()
-	var err: Error = json.parse(content)
-	if err == OK:
-		var data: Variant = json.get_data()
-		if typeof(data) == TYPE_DICTIONARY and (data as Dictionary).has(diff) and typeof((data as Dictionary)[diff]) == TYPE_ARRAY:
-			var puzzles: Array = (data as Dictionary)[diff] as Array
-			if puzzles.size() > 0:
-				return puzzles[randi() % puzzles.size()] as String
-	return ""
 
