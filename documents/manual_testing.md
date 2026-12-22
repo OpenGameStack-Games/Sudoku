@@ -44,7 +44,7 @@ This document outlines the strict manual testing procedures required before any 
 - **Step 3 (Resume Navigation):** Tap a "Resume [Difficulty]" button.
 - **Expected:** The app transitions to the Gameplay screen (`res://scenes/gameplay_screen.tscn`), restoring the active saved puzzle for that difficulty without incrementing `games_started` in `StatsManager`, and actively unpausing the timer to continue counting from the saved elapsed seconds.
 - **Step 4 (Fresh Game Navigation):** From the Main Menu, tap a non-resumed difficulty button (e.g., "Medium").
-- **Expected:** The app starts a fresh game by selecting a random puzzle string from `game/data/puzzles.json`, marks it as the active save, unconditionally resets and starts `TimeManager` at 0 (unpaused), increments `games_started` in `StatsManager`, and opens `res://scenes/gameplay_screen.tscn`.
+- **Expected:** The app starts a fresh game by selecting a non-repeating, runtime-transformed puzzle string via `PuzzleSelector` (from `game/data/puzzles.json`), marks it as the active save, unconditionally resets and starts `TimeManager` at 0 (unpaused), increments `games_started` in `StatsManager`, and opens `res://scenes/gameplay_screen.tscn`.
 - **Step 5 (Statistics Navigation):** Tap the "Statistics" button.
 - **Expected:** The app transitions to the Statistics screen (`res://scenes/statistics_screen.tscn`).
 - **Step 6 (Statistics Screen UI, Dynamic Sizing & Back Navigation):**
@@ -55,7 +55,7 @@ This document outlines the strict manual testing procedures required before any 
   - Verify the 1930s monochrome styling with Dark Gray `#121212` background, crisp white borders, and balanced monochrome typography.
   - Tap the "<" button.
   - **Expected:** The app returns cleanly to the Main Menu.
-- **Automated Verification:** Verified in headless CI via `game/tests/test_main_menu.gd` and `game/tests/test_statistics_screen.gd` (`godot --headless --path game -s res://tests/test_runner.gd`), confirming scene asset existence, horizontal separator existence and positioning between Very Hard and Statistics buttons along with 2px white line theme styling assertions (`test_main_menu_separator`), dynamic button text adaptation for saves vs fresh states, button signal routing, statistics screen data binding across all five difficulty cards, formatting of empty vs recorded metrics, responsive styling assertions, absence of ScrollContainer, enlarged Back button font size (64px), and Back button signal wiring.
+- **Automated Verification:** Verified in headless CI via `game/tests/test_main_menu.gd`, `game/tests/test_puzzle_selector.gd`, and `game/tests/test_statistics_screen.gd` (`godot --headless --path game -s res://tests/test_runner.gd`), confirming scene asset existence, horizontal separator existence and positioning between Very Hard and Statistics buttons along with 2px white line theme styling assertions (`test_main_menu_separator`), dynamic button text adaptation for saves vs fresh states, `PuzzleSelector` non-repeating fresh game routing vs resumed save preservation, button signal routing, statistics screen data binding across all five difficulty cards, formatting of empty vs recorded metrics, responsive styling assertions, absence of ScrollContainer, enlarged Back button font size (64px), and Back button signal wiring.
 
 ## Test 5.1: Player Statistics Tracking & Persistence
 - **Step 1:** Launch the game and inspect the initial statistics on the Statistics screen (or clear `user://stats.json`).
@@ -171,11 +171,11 @@ This document outlines the strict manual testing procedures required before any 
 ## Test 10.0: Puzzle Menus (Reset & New Game)
 - **Step 1:** Enter a game, make several final answer inputs, toggle several candidate notes, and observe the elapsed timer (e.g. at 01:25).
 - **Step 2:** Tap the triple-dot menu ("...") on the top-right header and select "Reset Puzzle".
-- **Expected:** All user-entered numbers and candidate notes are wiped clean, restoring the grid back to its initial clue configuration. The undo history is cleared (Undo button disabled), the active timer restarts at `00:00`, and `SaveManager` persists the reset puzzle state to disk.
+- **Expected:** All user-entered numbers and candidate notes are wiped clean, restoring the grid back to its exact active transformed clue positions and digits. The undo history is cleared (Undo button disabled), the active timer restarts at `00:00`, and `SaveManager` persists the reset puzzle state to disk.
 - **Step 3:** Enter several moves again, then tap the triple-dot menu and select "New Game".
-- **Expected:** The board discards the current puzzle, retrieves a brand new distinct puzzle string for the same difficulty tier from `puzzles.json`, repopulates the initial clues, wipes undo history, restarts the timer at `00:00`, and overwrites the previous save file in `SaveManager`.
+- **Expected:** The board discards the current puzzle, retrieves a brand new non-repeating, runtime-transformed puzzle string for the same difficulty tier via `PuzzleSelector`, repopulates the initial clues, wipes undo history, restarts the timer at `00:00`, and overwrites the previous save file in `SaveManager`.
 - **Step 4:** Visually ensure the Triple-Dot Menu popup appears legibly across small devices without vertical clipping, scaling adequately to 3x/4x dimensions for touch accessibility.
-- **Automated Verification:** Verified in headless CI via `game/tests/test_gameplay_screen.gd` (`godot --headless --path game -s res://tests/test_runner.gd`), asserting Reset Puzzle reverts user inputs while zeroing the timer and flushing save data, and New Game loads distinct puzzle strings while resetting timer and save state.
+- **Automated Verification:** Verified in headless CI via `game/tests/test_gameplay_screen.gd` (`godot --headless --path game -s res://tests/test_runner.gd`), asserting Reset Puzzle reverts user inputs and restores all 81 transformed clues while zeroing the timer and flushing save data, and New Game delegates to `PuzzleSelector` without repeating base puzzle indices while resetting timer and save state.
 
 ## Test 11.0: Auto Candidate Mode
 - **Step 1:** While playing a puzzle, locate the "Auto Candidate Mode" toggle below the numpad.
@@ -227,6 +227,17 @@ This document outlines the strict manual testing procedures required before any 
 - **Expected:** The starting clues must adhere to standard Sudoku rules: no duplicate digits may exist within any single row, column, or 3x3 block.
 - **Automated Verification:** Verified in headless CI via `game/tests/test_puzzle_loader.gd` (`_is_valid_sudoku_board`), which enforces strict validation to ensure all starting clues are unique within their respective rows, columns, and 3x3 blocks.
 
+## Test 12.2: Runtime Board Transformations & Non-Repeating Selection
+- **Step 1 (Main Menu & New Game Variety):** Start a fresh Easy game from the Main Menu and note the initial clue positions and digits. Tap the triple-dot menu ("...") and select "New Game" several times in a row.
+- **Expected:** Each new board has valid, non-repeating base puzzle layouts with varied orientations (rotations/mirror flips) and digit assignments, rather than repeating the same base layout back-to-back.
+- **Step 2 (Reset Puzzle on Transformed Board):** Make several cell entries and candidate notes on the transformed board, then open the triple-dot menu and select "Reset Puzzle".
+- **Expected:** All player inputs and candidate notes are cleared and the timer resets to `00:00`, while the exact transformed clue positions and digits remain unchanged (not re-randomized).
+- **Step 3 (Save & Resume Preservation):** Enter a move on the transformed board, tap `<` to return to the Main Menu, and tap `"Resume Easy"`.
+- **Expected:** The board restores the exact transformed clue positions, digits, and player moves without re-transforming the puzzle.
+- **Step 4 (Victory Play Again Non-Repeating):** Complete a puzzle (e.g., Very Easy) to trigger the Victory Screen, note the board layout, and tap "Play Again".
+- **Expected:** Even though winning clears the active save slot, the newly started puzzle does not repeat the just-completed base layout back-to-back.
+- **Automated Verification:** Verified in headless CI via `game/tests/test_puzzle_selector.gd` (dihedral rotation/mirror coordinate checks, 8-symmetry validity and 180-degree clue symmetry preservation, bijective `1-9` digit permutation preserving `'0'`, and non-repeating consecutive base-index selection), `game/tests/test_main_menu.gd`, and `game/tests/test_gameplay_screen.gd`.
+
 ## Test 13.0: Android Build Export, Splash Screen & Launcher Icons
 - **Step 1:** Build the Android `.apk`/`.aab` or install/run the game natively on an Android device via Godot export.
 - **Step 2:** Boot the game and immediately observe the initial launch sequence.
@@ -267,12 +278,12 @@ This document outlines the strict manual testing procedures required before any 
 - **Step 4:** Tap "Statistics".
 - **Expected:** Transitions to the Statistics Screen, where the newly recorded win and updated best/average times are visibly displayed for the current difficulty tier.
 - **Step 5:** Return to an active game, trigger win state, and tap "Play Again".
-- **Expected:** The victory overlay dismisses, the timer resets to `00:00`, and a fresh puzzle of the same difficulty starts immediately.
+- **Expected:** The victory overlay dismisses, the timer resets to `00:00`, and a fresh, non-repeating, runtime-transformed puzzle of the same difficulty starts immediately via `PuzzleSelector` (even after `SaveManager` clears the won game).
 - **Step 6:** Inspect the new board and toggle Auto-Candidate mode ON.
 - **Expected:** The new board has initial clues populated (it is not a blank grid). Auto-Candidate correctly calculates and displays candidates for the new puzzle.
 - **Step 7:** Tap "<" to return to the Main Menu.
 - **Expected:** The Main Menu difficulty button displays its default text (e.g. "Medium", not "Resume Medium"), confirming the completed puzzle was purged from active save tracking.
-- **Automated Verification:** Verified in headless CI via `game/tests/test_victory_screen.gd` (`godot --headless --path game -s res://tests/test_runner.gd`), asserting overlay activation on win signal, accurate parameter passing to `StatsManager.record_game_won` and `SaveManager.clear_save`, asset presence (`victory_overlay.tscn`, `mascot_icon.jpg`, `theme_1930s.tres`), and button routing (Play Again, Main Menu, Statistics, Admire Puzzle, Victory Window restore button).
+- **Automated Verification:** Verified in headless CI via `game/tests/test_victory_screen.gd` and `game/tests/test_gameplay_screen.gd` (`test_play_again`) (`godot --headless --path game -s res://tests/test_runner.gd`), asserting overlay activation on win signal, accurate parameter passing to `StatsManager.record_game_won` and `SaveManager.clear_save`, non-repeating `PuzzleSelector` selection on Play Again, asset presence (`victory_overlay.tscn`, `mascot_icon.jpg`, `theme_1930s.tres`), and button routing (Play Again, Main Menu, Statistics, Admire Puzzle, Victory Window restore button).
 
 ## Test 16.0: Concurrent Save Persistence & Menus
 - **Step 1:** Start an Easy game. Input several numbers and candidate notes into empty cells. Perform an undo action. Let the timer run for 10 seconds. Switch apps or background the application (triggering focus loss auto-flush), then return to the Main Menu.
