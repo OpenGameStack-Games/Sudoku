@@ -6,12 +6,12 @@ This document acts as the definitive source of truth for the game's features, lo
 - **Difficulty Levels:** The game must offer five distinct difficulty levels: Very Easy, Easy, Medium, Hard, and Very Hard.
 - **Puzzle Generation & Data Structure:** Puzzles are NOT generated on the fly inside the Godot engine. Instead, the game must read puzzles from a pre-baked `game/data/puzzles.json` file.
   - Puzzles are represented as 81-character strings (where '0' represents an empty cell).
-  - The JSON contains top-level keys for each difficulty tier: `"very_easy"`, `"easy"`, `"medium"`, `"hard"`, and `"very_hard"`, each containing an array of 81-character puzzle strings (minimum 10 per difficulty for MVP).
+  - The JSON contains top-level keys for each difficulty tier: `"very_easy"`, `"easy"`, `"medium"`, `"hard"`, and `"very_hard"`, each containing an array of 50 unique 81-character puzzle strings per difficulty (250 total).
   - When a user selects a difficulty, the game randomly selects a puzzle string from that category.
 - **Python Generator Tool:** The repository contains an out-of-band Python script located at `tools/generate_puzzles.py` (outside the Godot project). This script is responsible for generating, grading, and exporting the `puzzles.json` file.
-  - **Symmetry Requirement:** The generated puzzles MUST feature traditional 180-degree rotational symmetry (if a clue exists at row `r` col `c`, a clue must exist at row `8-r` col `8-c`).
+  - **Symmetry Requirement:** Generated puzzles for `very_easy` (50 clues), `easy` (40 clues), and `medium` (30 clues) (`target_clues >= 30`) MUST feature traditional 180-degree rotational symmetry (if a clue exists at row `r` col `c`, a clue must exist at row `8-r` col `8-c`). `hard` (25 clues) and `very_hard` (22 clues) use asymmetrical clue removal to reach lower clue counts.
   - **Difficulty Grading:** Difficulty is categorized by target clue count: Very Easy (50 clues), Easy (40 clues), Medium (30 clues), Hard (25 clues), and Very Hard (22 clues). If the generator cannot reach the target clue count after 20 attempts, it falls back to accepting the lowest possible valid clue count found during those attempts (e.g., 23 instead of 22), preventing infinite hangs or invalid mock output.
-  - **Command Line Arguments:** Accepts `--count <N>` (number of puzzles per difficulty, default 10) and `--out <path>` (output JSON destination, default `game/data/puzzles.json`).
+  - **Command Line Arguments:** Accepts `--count <N>` (number of unique puzzles per difficulty with per-tier deduplication, default 50) and `--out <path>` (output JSON destination, default `game/data/puzzles.json`).
 - **Timer & Pause:** The gameplay screen must track time elapsed starting at 00:00 via the `TimeManager` autoload (`game/autoloads/time_manager.gd`).
   - **High-Precision Counting:** Tracks elapsed seconds with high precision, emitting `time_updated(seconds: int, formatted_str: String)` every second for UI binding.
   - **Time Formatting:** Provides `get_formatted_time()` formatted as `MM:SS`, or `HH:MM:SS` if elapsed time is 3600 seconds or greater.

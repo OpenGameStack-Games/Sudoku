@@ -213,11 +213,11 @@ This document outlines the strict manual testing procedures required before any 
 - **Automated Verification:** Verified in headless CI via `game/tests/test_save_manager.gd` (`test_resume_preserves_notes_and_toggle`), `game/tests/test_sudoku_board.gd` (`test_restore_board_state`), and `game/tests/test_main_menu.gd` (`test_difficulty_selection_routes_resumed_game_with_board_state`).
 
 ## Test 12.0: Puzzle Database Load & Symmetry
-- **Step 1:** Tap "Easy", "Medium", and "Hard" sequentially from the main menu, exiting back to the menu between each.
+- **Step 1:** Tap "Very Easy", "Easy", "Medium", "Hard", and "Very Hard" sequentially from the main menu, exiting back to the menu between each.
 - **Expected:** The game successfully loads a puzzle string from `puzzles.json` for each difficulty without hanging or crashing. The initial clues populated on the board must exactly match the non-zero digits of the loaded string.
-- **Step 2:** Observe the initial clues on the board.
-- **Expected:** The layout of the clues MUST be rotationally symmetrical (180 degrees).
-- **Automated Verification:** Verified in headless CI via `game/tests/test_puzzle_loader.gd` (`godot --headless --path game -s res://tests/test_runner.gd`), which validates file existence, JSON validity, array sizes (>= 10), string lengths (81 characters), valid digits ('0'-'9'), and 180-degree rotational symmetry for all clues across `easy`, `medium`, and `hard`.
+- **Step 2:** Observe the initial clues on the "Very Easy", "Easy", and "Medium" boards (`target_clues >= 30`).
+- **Expected:** The layout of the clues on "Very Easy", "Easy", and "Medium" boards MUST be rotationally symmetrical (180 degrees), while "Hard" and "Very Hard" boards use asymmetrical clue placement to reach lower clue counts.
+- **Automated Verification:** Verified in headless CI via `game/tests/test_puzzle_loader.gd` (`godot --headless --path game -s res://tests/test_runner.gd`), which validates file existence, JSON validity, array sizes (>= 50), zero duplicate puzzle strings per tier, string lengths (81 characters), valid digits ('0'-'9'), and 180-degree rotational symmetry for `very_easy`, `easy`, and `medium` (`target_clues >= 30`). Additionally, `scripts/test_generate_puzzles.py` (`python -m unittest discover -s scripts -p "test_*.py" -v`) verifies unique solvability and integrity across all 250 puzzles in `game/data/puzzles.json`.
 
 ## Test 12.1: Puzzle Rule Validity & Mock Prevention
 - **Step 1:** Start a new "Very Hard" game from the Main Menu.

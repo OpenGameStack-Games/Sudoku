@@ -112,11 +112,11 @@ The game supports intuitive touch/mouse controls as well as full keyboard naviga
   - `U` / `Ctrl + Z`: Trigger Undo.
   - `R` / `Ctrl + Y` / `Ctrl + Shift + Z`: Trigger Redo.
 ### Puzzle Generator (`tools/generate_puzzles.py`)
-An offline Python utility to generate 9x9 Sudoku puzzles with guaranteed unique solutions and 180-degree rotational symmetry:
+An offline Python utility to generate 9x9 Sudoku puzzles with guaranteed unique solutions, per-tier deduplication, and 180-degree rotational symmetry for `very_easy`, `easy`, and `medium` (`target_clues >= 30`):
 ```powershell
-python tools/generate_puzzles.py --count 10 --out game/data/puzzles.json
+python tools/generate_puzzles.py --count 50 --out game/data/puzzles.json
 ```
-- `--count <N>`: Count of puzzles to generate per difficulty level (default: 10).
+- `--count <N>`: Count of unique puzzles to generate per difficulty level (default: 50).
 - `--out <path>`: Destination path for the exported JSON dataset (default: `game/data/puzzles.json`).
 
 ### Board Scene Generator (`tools/generate_board.py`)
